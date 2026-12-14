@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>PixelBlend — Private Local Photo Retouch &amp; Pixel Inpainting</title>
+  <link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span class="brand-name">PixelBlend</span>
+        <span class="version-badge">v1.0</span>
+        <span class="privacy-badge" title="All image processing runs 100% locally in your browser. Zero uploads, zero servers.">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+          Local Only
+        </span>
+      </div>
+
+      <div class="topbar-actions">
+        <button id="btn-undo" class="icon-btn" title="Undo (Ctrl+Z)" disabled>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v6h6"></path><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"></path></svg>
+        </button>
+        <button id="btn-redo" class="icon-btn" title="Redo (Ctrl+Y)" disabled>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 7v6h-6"></path><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3l3 2.7"></path></svg>
+        </button>
+
+        <div class="divider-v"></div>
+
+        <button id="btn-compare" class="pill-btn" title="Hold to see original" disabled>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+          <span>Compare</span>
+        </button>
+        <button id="btn-split" class="icon-btn" title="Toggle Split Before/After" disabled>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="3" x2="12" y2="21"></line><polyline points="8 8 4 12 8 16"></polyline><polyline points="16 8 20 12 16 16"></polyline></svg>
+        </button>
+
+        <div class="divider-v"></div>
+
+        <label class="pill-btn upload-trigger" title="Open an image from your device">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+          <span>Open</span>
+          <input id="file-input" type="file" accept="image/*" hidden>
+        </label>
+
+        <button id="btn-export" class="pill-btn primary-outline" title="Download edited image" disabled>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+          <span>Save</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Body -->
+    <main class="workspace">
+      <!-- Canvas Viewport -->
+      <section id="viewport" class="viewport">
+        <!-- Empty State -->
+        <div id="empty-state" class="empty-state">
+          <div class="empty-card">
+            <div class="empty-icon">
+              <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3" ry="3"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
+            </div>
+            <h1>Private Pixel Retouch &amp; Blend</h1>
+            <p class="empty-desc">
+              Pick any unwanted color or paint an area, then seamlessly replace and blend it using surrounding pixels. Everything runs 100% locally in your browser — your photos never leave your device.
+            </p>
+            <div class="empty-actions">
+              <label class="btn-primary large-btn">
+                Upload Photo
+                <input id="file-input-empty" type="file" accept="image/*" hidden>
+              </label>
+              <button id="btn-demo" class="btn-secondary large-btn">Try Demo Photo</button>
+            </div>
+            <p class="empty-hint">Drag &amp; drop, paste from clipboard (Ctrl+V), or tap Upload · v1.0</p>
+          </div>
+        </div>
+
+        <!-- Stage (zoomed/panned container) -->
+        <div id="stage-wrap" class="stage-wrap hidden">
+          <div id="stage" class="stage">
+            <canvas id="canvas-original" class="stage-canvas"></canvas>
+            <canvas id="canvas-image" class="stage-canvas"></canvas>
+            <canvas id="canvas-mask" class="stage-canvas mask-canvas"></canvas>
+          </div>
+
+          <!-- Split Before/After Handle -->
+          <div id="split-line" class="split-line hidden">
+            <div class="split-handle" id="split-handle" title="Drag to compare before &amp; after">
+              <span>◀ ▶</span>
+            </div>
+            <span class="split-label left">Original</span>
+            <span class="split-label right">Edited</span>
+          </div>
+
+          <!-- Brush cursor preview (desktop) -->
+          <div id="brush-cursor" class="brush-cursor hidden"></div>
+
+          <!-- Color sample HUD -->
+          <div id="color-hud" class="color-hud hidden">
+            <span id="color-hud-swatch" class="hud-swatch"></span>
+            <span id="color-hud-text">#000000</span>
+          </div>
+
+          <!-- Compare badge -->
+          <div id="compare-badge" class="compare-badge hidden">ORIGINAL</div>
+
+          <!-- Floating Zoom Controls -->
+          <div class="zoom-bar">
+            <button id="btn-zoom-out" class="zoom-btn" title="Zoom out">−</button>
+            <span id="zoom-label" class="zoom-label">100%</span>
+            <button id="btn-zoom-in" class="zoom-btn" title="Zoom in">+</button>
+            <button id="btn-zoom-fit" class="zoom-btn fit-btn" title="Fit to screen">Fit</button>
+          </div>
+
+          <!-- Processing Overlay -->
+          <div id="processing-overlay" class="processing-overlay hidden">
+            <div class="processing-card">
+              <div class="spinner"></div>
+              <div id="processing-text" class="processing-text">Blending pixels…</div>
+              <div class="progress-track">
+                <div id="processing-bar" class="progress-bar"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Controls Sidebar / Mobile Bottom Panel -->
+      <aside id="sidebar" class="sidebar">
+        <!-- Mobile collapse handle -->
+        <button id="btn-toggle-panel" class="panel-handle" aria-label="Toggle controls">
+          <span class="handle-bar"></span>
+        </button>
+
+        <!-- Primary Action Bar (always visible on mobile & desktop) -->
+        <div class="action-bar">
+          <button id="btn-blend" class="btn-primary blend-btn" disabled>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L15.09 8.26L22 9.27L17 14.14L18.18 21.02L12 17.77L5.82 21.02L7 14.14L2 9.27L8.91 8.26L12 2Z"></path></svg>
+            <span>Blend &amp; Erase</span>
+          </button>
+          <button id="btn-clear-mask" class="btn-secondary" title="Clear selection mask" disabled>Clear</button>
+        </div>
+
+        <div id="sidebar-scroll" class="sidebar-scroll">
+          <!-- Tool Selector -->
+          <div class="control-group">
+            <div class="group-header">
+              <span class="group-title">Selection Tool</span>
+              <span id="mask-count" class="muted-meta">0 px selected</span>
+            </div>
+            <div class="tool-grid">
+              <button class="tool-btn active" data-tool="wand" title="Tap a pixel to select contiguous matching colors">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4V2"></path><path d="M15 16v-2"></path><path d="M8 9h2"></path><path d="M20 9h2"></path><path d="M17.8 11.8L19 13"></path><path d="M15 9h0"></path><path d="M17.8 6.2L19 5"></path><path d="M3 21l9-9"></path><path d="M12.2 6.2L11 5"></path></svg>
+                <span>Color Wand</span>
+              </button>
+              <button class="tool-btn" data-tool="color-brush" title="Paint to select only pixels matching your picked color">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18.37 2.63L14 7l-1.59-1.59a2 2 0 0 0-2.82 0L8 7l9 9 1.59-1.59a2 2 0 0 0 0-2.82L17 10l4.37-4.37a2.12 2.12 0 1 0-3-3Z"></path><path d="M9 8c-2 3-4 3.5-7 4l8 10c2-1 6-5 6-7"></path></svg>
+                <span>Color Brush</span>
+              </button>
+              <button class="tool-btn" data-tool="brush" title="Paint selection mask freely">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7"></circle></svg>
+                <span>Mask Brush</span>
+              </button>
+              <button class="tool-btn" data-tool="eraser" title="Erase from selection mask">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20H7L3 16a2 2 0 0 1 0-2.83l10-10a2 2 0 0 1 2.83 0l5.17 5.17a2 2 0 0 1 0 2.83L13 19"></path></svg>
+                <span>Eraser</span>
+              </button>
+              <button class="tool-btn" data-tool="pan" title="Drag to pan the image">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v0"></path><path d="M14 10V4a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v2"></path><path d="M10 10.5V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v8"></path><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"></path></svg>
+                <span>Pan</span>
+              </button>
+            </div>
+            <p id="tool-tip" class="tool-tip">Tap any unwanted color on the photo to select that region.</p>
+          </div>
+
+          <!-- Picked Colors -->
+          <div class="control-group">
+            <div class="group-header">
+              <span class="group-title">Picked Colors</span>
+              <button id="btn-clear-colors" class="text-btn" title="Clear picked colors">Reset</button>
+            </div>
+            <div id="color-swatches" class="swatch-list">
+              <span class="empty-swatches">Tap image with Color Wand to sample</span>
+            </div>
+          </div>
+
+          <!-- Color Matching Settings -->
+          <div class="control-group">
+            <div class="group-header">
+              <span class="group-title">Selection Tuning</span>
+            </div>
+
+            <div class="slider-row">
+              <div class="slider-label">
+                <span>Color Tolerance</span>
+                <span id="val-tolerance" class="slider-val">22</span>
+              </div>
+              <input id="range-tolerance" type="range" min="3" max="75" value="22">
+            </div>
+
+            <div class="slider-row">
+              <div class="slider-label">
+                <span>Expand Edge (px)</span>
+                <span id="val-expand" class="slider-val">2 px</span>
+              </div>
+              <input id="range-expand" type="range" min="0" max="10" value="2">
+            </div>
+
+            <div class="slider-row">
+              <div class="slider-label">
+                <span>Brush Size</span>
+                <span id="val-brush" class="slider-val">28 px</span>
+              </div>
+              <input id="range-brush" type="range" min="4" max="120" value="28">
+            </div>
+
+            <label class="toggle-row">
+              <span>Ignore shadows / lighting</span>
+              <input id="chk-ignore-luma" type="checkbox" checked>
+            </label>
+
+            <label class="toggle-row">
+              <span>Auto-blend right after tap</span>
+              <input id="chk-auto-blend" type="checkbox">
+            </label>
+          </div>
+
+          <!-- Blend & Inpaint Settings -->
+          <div class="control-group">
+            <div class="group-header">
+              <span class="group-title">Blending Engine</span>
+            </div>
+
+            <div class="mode-pills" id="mode-pills">
+              <button class="mode-pill active" data-mode="smart" title="Fast Marching + smooth lighting diffusion + local micro-texture">Smart Blend</button>
+              <button class="mode-pill" data-mode="patch" title="Exemplar patch matching from nearby pixels with tone adaptation">Patch Texture</button>
+              <button class="mode-pill" data-mode="average" title="Inverse-distance weighted average of nearby non-matching pixels">Nearby Avg</button>
+            </div>
+
+            <div class="slider-row">
+              <div class="slider-label">
+                <span>Texture / Realism</span>
+                <span id="val-texture" class="slider-val">55%</span>
+              </div>
+              <input id="range-texture" type="range" min="0" max="100" value="55">
+            </div>
+
+            <div class="slider-row">
+              <div class="slider-label">
+                <span>Edge Feather</span>
+                <span id="val-feather" class="slider-val">2 px</span>
+              </div>
+              <input id="range-feather" type="range" min="0" max="10" value="2">
+            </div>
+
+            <label class="toggle-row">
+              <span>Exclude picked color from neighbors</span>
+              <input id="chk-exclude-picked" type="checkbox" checked>
+            </label>
+          </div>
+
+          <!-- Export Settings -->
+          <div class="control-group compact-group">
+            <div class="group-header">
+              <span class="group-title">Export Format</span>
+              <div class="format-select">
+                <button class="fmt-btn active" data-fmt="png">PNG</button>
+                <button class="fmt-btn" data-fmt="jpeg">JPG</button>
+              </div>
+            </div>
+            <div id="image-meta" class="muted-meta">No image loaded</div>
+          </div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Toast notification -->
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="app.js?v=1"></script>
+</body>
+</html>
